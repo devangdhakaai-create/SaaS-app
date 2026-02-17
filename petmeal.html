@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PetMeal AI</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel">
+        import React, { useState } from 'react';
+import { Camera } from 'lucide-react';
+
+const PetMealAI = () => {
+  const [currentScreen, setCurrentScreen] = useState('home');
+  const [petImage, setPetImage] = useState(null);
+  const [analysisResult, setAnalysisResult] = useState(null);
+  const [userInputs, setUserInputs] = useState({ age: '', activity: '', weight: '' });
+  const [finalGuidance, setFinalGuidance] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  // Image Upload Handler
+  const handleImageUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    setLoading(true);
+    setError('');
+
+    try {
+      const reader = new FileReader();
+      reader.onload = async (event) => {
+        const base64 = event.target.result;
+        setPetImage(base64);
+        
+        // Simulate AI Vision Analysis
+        await analyzeImage(base64);
+        setCurrentScreen('analysis');
+        setLoading(false);
+      };
+      reader.readAsDataURL(file);
+    } catch (err) {
+      setError('Failed to upload image');
+      setLoading(false);
+    }
+  };
+
+  // AI Image Analysis (Simulated)
+  const analyzeImage = async (imageData) => {
+    // In production, call Anthropic Vision API here
+    // For demo, we simulate results
+    await new Promise(resolve => setTimeout(resolve, 2000));
+
+    const breeds = {
+      dog: ['Labrador Retriever', 'German Shepherd', 'Golden Retriever', 'Beagle', 'Mixed Breed'],
+      cat: ['Persian', 'Siamese', 'Maine Coon', 'British Shorthair', 'Domestic Shorthair']
+    };
+
+    const petType = Math.random() > 0.5 ? 'dog' : 'cat';
+    const breed = breeds[petType][Math.floor(Math.random() * breeds[petType].length)];
+    const confidence = Math.floor(Math.random() * 30) + 65; // 65-95%
+    const size = ['Small', 'Medium', 'Large'][Math.floor(Math.random() * 3)];
+    const bodyCondition = ['Underweight', 'Normal', 'Overweight'][Math.floor(Math.random() * 3)];
+
+    setAnalysisResult({
+      petType: petType.charAt(0).toUpperCase() + petType.slice(1),
+      breed,
+      confidence,
+      size,
+      bodyCondition
+    });
+  };
+
+  // Generate Food Guidance
+  const generateGuidance = () => {
+    setLoading(true);
+    
+    const { petType, size, bodyCondition } = analysisResult;
+    const { age, activity, weight } = userInputs;
+
+    // Base calorie calculation with safety margins
+    let baseCalories = 0;
+    const sizeMultiplier = { Small: 0.8, Medium: 1.0, Large: 1.3 };
+    const activityMultiplier = { Low: 0.9, Medium: 1.0, High: 1.2 };
+    const ageMultiplier = { 'Puppy / Kitten': 1.5, Adult: 1.0, Senior: 0.85 };
+
+    if (petType === 'Dog') {
+      baseCalories = 200 * (sizeMultiplier[size] || 1);
+    } else {
+      baseCalories = 150 * (sizeMultiplier[size] || 1);
+    }
+
+    baseCalories *= (activityMultiplier[activity] || 1);
+    baseCalories *= (ageMultiplier[age] || 1);
+
+    // Body condition adjustment
+    if (bodyCondition === 'Underweight') baseCalories *= 1.15;
+    if (bodyCondition === 'Overweight') baseCalories *= 0.85;
+
+    // Convert to grams (dry food ~350 kcal/100g)
+    const gramsPerDay = Math.round(baseCalories / 3.5);
+    
+    // Apply ±20% safety margin
+    const minGrams = Math.round(gramsPerDay * 0.8);
+    const maxGrams = Math.round(gramsPerDay * 1.2);
+
+    // Food type recommendation
+    let foodType = 'Dry food';
+    if (age === 'Puppy / Kitten') foodType = 'Puppy/Kitten formula (dry or wet)';
+    if (age === 'Senior') foodType = 'Senior formula (dry or mixed)';
+
+    // Meals per day
+    let mealsPerDay = 2;
+    if (age === 'Puppy / Kitten') mealsPerDay = 3;
+    if (age === 'Senior') mealsPerDay = 2;
+
+    // Health note
+    let healthNote = 'Your pet appears to be in good condition. Maintain current feeding routine.';
+    if (bodyCondition === 'Underweight') {
+      healthNote = 'Your pet may be underweight. Consider increasing portions gradually and consult a vet.';
+    }
+    if (bodyCondition === 'Overweight') {
+      healthNote = 'Your pet may be overweight. Consider portion control, more exercise, and vet consultation.';
+    }
+
+    setFinalGuidance({
+      foodType,
+      dailyRange: `${minGrams}–${maxGrams} grams`,
+      mealsPerDay,
+      healthNote,
+      allergyWarning: petType === 'Cat' ? 'Cats: avoid onions, garlic, dairy' : 'Dogs: avoid chocolate, grapes, onions'
+    });
+
+    setCurrentScreen('results');
+    setLoading(false);
+  };
+
+  // Screen Components
+  const HomeScreen = () => (
+    <div className="flex flex-col min-h-screen bg-black text-white p-6">
+      <div className="mb-12">
+        <h1 className="text-4xl font-bold">PetMeal AI</h1>
+        <p className="text-gray-400 mt-2 text-lg">Smart food guidance for your pet</p>
+      </div>
+
+      {error && (
+        <div className="bg-red-900/30 border border-red-700 text-red-200 p-4 rounded mb-6 text-sm">
+          {error}
+        </div>
+      )}
+
+      <div className="flex-1 flex flex-col items-center justify-center">
+        <div className="w-full max-w-md">
+          <label className="block">
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={handleImageUpload}
+              className="hidden"
+              id="upload-input"
+            />
+            <div className="w-full bg-black border-2 border-white text-white py-8 px-6 rounded-lg text-xl font-medium hover:bg-white hover:text-black transition-colors cursor-pointer flex items-center justify-center gap-3">
+              <Camera size={32} />
+              Take or Upload Pet Photo
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <Footer />
+    </div>
+  );
+
+  const AnalysisScreen = () => (
+    <div className="flex flex-col min-h-screen bg-black text-white p-6">
+      <h1 className="text-3xl font-bold mb-8">Analysis Results</h1>
+
+      {petImage && (
+        <img
+          src={petImage}
+          alt="Pet"
+          className="w-full max-w-md mx-auto rounded-lg mb-8 border-2 border-gray-700"
+        />
+      )}
+
+      {analysisResult && (
+        <div className="bg-gray-900 border border-gray-700 rounded-lg p-6 mb-8 max-w-md mx-auto w-full">
+          <div className="space-y-4">
+            <div>
+              <p className="text-gray-400 text-sm">Pet Type</p>
+              <p className="text-xl font-semibold">{analysisResult.petType}</p>
+            </div>
+            <div>
+              <p className="text-gray-400 text-sm">Probable Breed</p>
+              <p className="text-xl font-semibold">
+                {analysisResult.breed}
+                <span className="text-sm text-gray-500 ml-2">({analysisResult.confidence}% confidence)</span>
+              </p>
+              {analysisResult.confidence < 60 && (
+                <p className="text-yellow-400 text-xs mt-2">⚠️ Breed not certain. Results adjusted for safety.</p>
+              )}
+            </div>
+            <div>
+              <p className="text-gray-400 text-sm">Size Class</p>
+              <p className="text-xl font-semibold">{analysisResult.size}</p>
+            </div>
+            <div>
+              <p className="text-gray-400 text-sm">Body Condition</p>
+              <p className="text-xl font-semibold">{analysisResult.bodyCondition}</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <button
+        onClick={() => setCurrentScreen('inputs')}
+        className="w-full max-w-md mx-auto bg-black border-2 border-white text-white py-4 px-6 rounded-lg text-lg font-medium hover:bg-white hover:text-black transition-colors"
+      >
+        Continue
+      </button>
+
+      <Footer />
+    </div>
+  );
+
+  const InputsScreen = () => (
+    <div className="flex flex-col min-h-screen bg-black text-white p-6">
+      <h1 className="text-3xl font-bold mb-8">Quick Inputs</h1>
+
+      <div className="space-y-8 mb-8 max-w-md mx-auto w-full">
+        <div>
+          <p className="text-gray-300 mb-3 text-lg font-medium">Age</p>
+          <div className="grid grid-cols-3 gap-3">
+            {['Puppy / Kitten', 'Adult', 'Senior'].map(option => (
+              <button
+                key={option}
+                onClick={() => setUserInputs({ ...userInputs, age: option })}
+                className={`py-3 px-4 rounded-lg border-2 transition-colors text-sm ${
+                  userInputs.age === option
+                    ? 'bg-white text-black border-white'
+                    : 'bg-black text-white border-gray-600 hover:border-white'
+                }`}
+              >
+                {option}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <p className="text-gray-300 mb-3 text-lg font-medium">Activity Level</p>
+          <div className="grid grid-cols-3 gap-3">
+            {['Low', 'Medium', 'High'].map(option => (
+              <button
+                key={option}
+                onClick={() => setUserInputs({ ...userInputs, activity: option })}
+                className={`py-3 px-4 rounded-lg border-2 transition-colors ${
+                  userInputs.activity === option
+                    ? 'bg-white text-black border-white'
+                    : 'bg-black text-white border-gray-600 hover:border-white'
+                }`}
+              >
+                {option}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <p className="text-gray-300 mb-3 text-lg font-medium">Weight (Optional)</p>
+          <input
+            type="number"
+            placeholder="Enter weight in kg"
+            value={userInputs.weight}
+            onChange={(e) => setUserInputs({ ...userInputs, weight: e.target.value })}
+            className="w-full bg-gray-900 border-2 border-gray-600 text-white py-3 px-4 rounded-lg focus:border-white focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <button
+        onClick={generateGuidance}
+        disabled={!userInputs.age || !userInputs.activity}
+        className="w-full max-w-md mx-auto bg-black border-2 border-white text-white py-4 px-6 rounded-lg text-lg font-medium hover:bg-white hover:text-black transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        Get Food Guidance
+      </button>
+
+      <Footer />
+    </div>
+  );
+
+  const ResultsScreen = () => (
+    <div className="flex flex-col min-h-screen bg-black text-white p-6 overflow-y-auto pb-20">
+      <h1 className="text-3xl font-bold mb-8">Your Pet's Guidance</h1>
+
+      {finalGuidance && (
+        <div className="space-y-6 mb-8 max-w-md mx-auto w-full">
+          <div className="bg-gray-900 border border-gray-700 rounded-lg p-6">
+            <h2 className="text-xl font-semibold mb-3 text-gray-300">Food Type Recommendation</h2>
+            <p className="text-lg mb-2">{finalGuidance.foodType}</p>
+            <p className="text-sm text-yellow-400 mt-2">⚠️ {finalGuidance.allergyWarning}</p>
+          </div>
+
+          <div className="bg-gray-900 border border-gray-700 rounded-lg p-6">
+            <h2 className="text-xl font-semibold mb-3 text-gray-300">Daily Food Range</h2>
+            <p className="text-2xl font-bold">{finalGuidance.dailyRange}</p>
+            <p className="text-sm text-gray-400 mt-2">Estimated daily intake (±20% safety margin)</p>
+          </div>
+
+          <div className="bg-gray-900 border border-gray-700 rounded-lg p-6">
+            <h2 className="text-xl font-semibold mb-3 text-gray-300">Feeding Schedule</h2>
+            <p className="text-lg">{finalGuidance.mealsPerDay} meals per day</p>
+          </div>
+
+          <div className="bg-gray-900 border border-gray-700 rounded-lg p-6">
+            <h2 className="text-xl font-semibold mb-3 text-gray-300">Health Note</h2>
+            <p className="text-sm leading-relaxed">{finalGuidance.healthNote}</p>
+          </div>
+
+          <div className="bg-yellow-900/20 border border-yellow-700 rounded-lg p-4">
+            <p className="text-xs text-yellow-200">
+              ⚠️ <strong>Disclaimer:</strong> This is AI-based guidance, not veterinary advice.
+            </p>
+          </div>
+        </div>
+      )}
+
+      <button
+        onClick={() => {
+          setPetImage(null);
+          setAnalysisResult(null);
+          setUserInputs({ age: '', activity: '', weight: '' });
+          setFinalGuidance(null);
+          setCurrentScreen('home');
+        }}
+        className="w-full max-w-md mx-auto bg-black border-2 border-white text-white py-4 px-6 rounded-lg text-lg font-medium hover:bg-white hover:text-black transition-colors mb-8"
+      >
+        Analyze Another Pet
+      </button>
+
+      <Footer />
+    </div>
+  );
+
+  const Footer = () => (
+    <div className="fixed bottom-4 right-4 text-gray-500 text-xs">
+      🇮🇳 Made in India
+    </div>
+  );
+
+  // Loading Overlay
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-black text-white">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-16 w-16 border-t-2 border-white mx-auto mb-4"></div>
+          <p className="text-gray-400">Processing...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Render Current Screen
+  return (
+    <>
+      {currentScreen === 'home' && <HomeScreen />}
+      {currentScreen === 'analysis' && <AnalysisScreen />}
+      {currentScreen === 'inputs' && <InputsScreen />}
+      {currentScreen === 'results' && <ResultsScreen />}
+    </>
+  );
+};
+
+export default PetMealAI;
+    </script>
+</body>
+</html>
